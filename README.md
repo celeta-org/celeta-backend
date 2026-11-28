@@ -20,6 +20,7 @@ Frontend: [celeta-org/celeta-frontend](https://github.com/celeta-org/celeta-fron
 | IDs | UUID v4 via `crypto.randomUUID()` (`CHAR(36)`) |
 | Autenticação | Própria: Argon2id + sessões no MySQL + cookie `HttpOnly` |
 | Arquivos | Diretório privado persistente (PDFs fora do banco) |
+| Extração de PDF | `pdfjs-dist` (texto extraído no backend; texto sanitizado enviado à IA) |
 | IA | Adaptador HTTP para provedor configurável |
 | Busca | `FULLTEXT` do MySQL + filtros + interpretação opcional por IA |
 | Deploy | VPS única com Docker Compose e proxy HTTPS (Caddy ou Nginx) |
