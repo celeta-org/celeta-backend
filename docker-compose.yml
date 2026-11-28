@@ -1,0 +1,33 @@
+# Ambiente local / VPS: API + MySQL 8 com volumes persistentes.
+# A porta do MySQL não é exposta para fora da rede do Compose.
+services:
+  mysql:
+    image: mysql:8.0
+    command: ["--default-time-zone=+00:00"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: mysql://root:${MYSQL_ROOT_PASSWORD:-root}@mysql:3306/celeta_db
+      UPLOAD_DIR: /app/storage/resumes
+    ports:
+      - "3333:3333"
+    volumes:
+      - resumes:/app/storage/resumes
+
+volumes:
+  mysql-data:
+  resumes:

@@ -20,6 +20,7 @@ Frontend: [celeta-org/celeta-frontend](https://github.com/celeta-org/celeta-fron
 | IDs | UUID v4 via `crypto.randomUUID()` (`CHAR(36)`) |
 | Autenticação | Própria: Argon2id + sessões no MySQL + cookie `HttpOnly` |
 | Arquivos | Diretório privado persistente (PDFs fora do banco) |
+| Extração de PDF | `pdfjs-dist` (texto extraído no backend; texto sanitizado enviado à IA) |
 | IA | Adaptador HTTP para provedor configurável |
 | Busca | `FULLTEXT` do MySQL + filtros + interpretação opcional por IA |
 | Deploy | VPS única com Docker Compose e proxy HTTPS (Caddy ou Nginx) |
@@ -165,6 +166,11 @@ score = Σ peso(MET) / Σ peso(MET + NOT_MET) × 100
 | `PATCH /contratante/vagas/{vagaId}/candidaturas/{candidaturaId}/classificacao` | Dono | Contestar classificação (justificativa obrigatória) |
 | `POST /contratante/vagas/{vagaId}/candidaturas/{candidaturaId}/avancar` | Dono | Avançar para a fase 2 (ADVANCED + IDENTIFIED) |
 | `PATCH /contratante/vagas/{vagaId}/candidaturas/{candidaturaId}/status` | Dono | Não selecionar; devolve transicoesPermitidas |
+| `GET /arquivos/{token}` | Quem tem a URL assinada | Entrega o PDF (link gerado pelas rotas `.../url`, expira em minutos) |
+
+Todas as requisições que alteram estado precisam do cabeçalho `X-Requested-With` (proteção CSRF complementar ao `SameSite=Lax`).
+
+A triagem é disparada pelo contratante (`POST .../triagem`), não automaticamente na candidatura (Q-04 em aberto).
 
 ## Como rodar
 
@@ -172,10 +178,23 @@ Requisitos: Node.js LTS, Docker e Docker Compose.
 
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env          # ajuste FILE_URL_SECRET e, se quiser IA, AI_API_KEY
 docker compose up -d mysql
-npm run migrate
-npm run dev
+npm run migrate               # aplica database/migrations/*.sql (controle em schema_migrations)
+npm run dev                   # http://localhost:3333/api/v1
+```
+
+Tudo em contêineres (API + MySQL, volumes persistentes): `docker compose up -d --build`.
+
+```
+src/
+├─ app.js / server.js          # montagem do Express e inicialização
+├─ config/env.js               # variáveis validadas com Zod
+├─ database/                   # pool, transações e runner de migrations
+├─ domain/                     # regras puras: score, classificação, sanitização, transições
+├─ integrations/ai|files/      # provedor de IA (trocável) e armazenamento privado de PDFs
+├─ modules/                    # rotas por área: auth, candidate, discovery, jobs, applications…
+└─ shared/                     # erros, middlewares (sessão, papel, CSRF, validação), utilitários
 ```
 
 ### Variáveis de ambiente
@@ -190,6 +209,9 @@ npm run dev
 | `UPLOAD_MAX_BYTES` | Tamanho máximo do PDF (MVP: `5242880`, 5 MB) |
 | `AI_PROVIDER_URL` / `AI_API_KEY` / `AI_MODEL` | Provedor de IA (opcional: sem chave, modo reduzido) |
 | `AI_TIMEOUT_MS` | Timeout das chamadas de IA |
+| `AI_MAX_INPUT_CHARS` | Tamanho máximo do texto enviado à IA |
+| `FILE_URL_SECRET` / `FILE_URL_TTL_SECONDS` | Assinatura e validade das URLs de currículo |
+| `RATE_LIMIT_*` | Limites por 15 min em autenticação, upload e IA |
 
 Sem chave de IA a API continua funcionando: critérios manuais, busca textual e revisão humana.
 
@@ -198,8 +220,12 @@ Sem chave de IA a API continua funcionando: critérios manuais, busca textual e 
 TDD (Red → Green → Refactor), MySQL de teste e IA sempre simulada.
 
 ```bash
-npm test
+npm run test:unit          # regras de domínio, sem banco
+npm run test:integration   # API + MySQL real (precisa de DATABASE_URL)
+npm test                   # os dois
 ```
+
+Os testes de integração usam um banco próprio (ex.: `DATABASE_URL=mysql://root:root@127.0.0.1:3306/celeta_test`) e são pulados quando `DATABASE_URL` não está definida. A IA é sempre simulada. O CI (GitHub Actions) sobe um MySQL 8, aplica a migration e roda tudo em cada PR.
 
 Prioridades: permissões e propriedade · cadastro atômico · confirmação e publicação · candidatura duplicada · integridade entre tabelas · transições de status/fase · anonimização · score e classificação · falhas da IA · download protegido.
 
