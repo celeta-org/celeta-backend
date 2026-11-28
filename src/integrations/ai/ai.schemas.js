@@ -8,7 +8,8 @@ export const criteriaSuggestionSchema = z.object({
       skills: z.array(z.string().max(120)).max(30).default([]),
       requirements: z.array(z.string().max(300)).max(30).default([]),
     })
-    .default({}),
+    // prefault: o {} passa pelo schema e recebe os defaults internos (Zod 4).
+    .prefault({}),
   criteria: z
     .array(
       z.object({
@@ -31,7 +32,7 @@ export const searchInterpretationSchema = z.object({
       location: z.string().max(120).nullable().optional(),
       professionalArea: z.string().max(120).nullable().optional(),
     })
-    .default({}),
+    .prefault({}),
 });
 
 export const screeningResultSchema = z.object({

@@ -10,7 +10,7 @@ import { loadProfile } from '../profiles/profiles.mappers.js';
 
 const email = z.string().trim().toLowerCase().email().max(255);
 const senha = z.string().min(8, 'A senha deve ter pelo menos 8 caracteres.').max(200);
-const aceite = z.literal(true, { errorMap: () => ({ message: 'É preciso aceitar os termos e a política de privacidade.' }) });
+const aceite = z.literal(true, { error: 'É preciso aceitar os termos e a política de privacidade.' });
 
 const cadastroSchema = z.discriminatedUnion('papel', [
   z.object({

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+// No Zod 4 o valor de .default() já é o de saída (boolean), não passa pelo transform.
 const bool = z
   .enum(['true', 'false', '1', '0'])
   .transform((v) => v === 'true' || v === '1');
@@ -9,7 +10,7 @@ const schema = z.object({
   PORT: z.coerce.number().int().positive().default(3333),
   DATABASE_URL: z.string().min(1),
   SESSION_TTL_HOURS: z.coerce.number().positive().default(12),
-  COOKIE_SECURE: bool.default('false'),
+  COOKIE_SECURE: bool.default(false),
   FILE_URL_SECRET: z.string().min(32),
   FILE_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   UPLOAD_DIR: z.string().default('./storage/resumes'),
@@ -19,7 +20,7 @@ const schema = z.object({
   AI_MODEL: z.string().default('gpt-4o-mini'),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
   AI_MAX_INPUT_CHARS: z.coerce.number().int().positive().default(12000),
-  RATE_LIMIT_ENABLED: bool.default('true'),
+  RATE_LIMIT_ENABLED: bool.default(true),
   RATE_LIMIT_AUTH: z.coerce.number().int().positive().default(20),
   RATE_LIMIT_UPLOAD: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_AI: z.coerce.number().int().positive().default(30),
