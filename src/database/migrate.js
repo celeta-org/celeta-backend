@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import mysql from 'mysql2/promise';
+import { failStartup } from '../shared/utils/startup-errors.js';
 
 // As migrations ficam na raiz do repositório: database/migrations/*.sql
 const MIGRATIONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../database/migrations');
@@ -47,13 +48,11 @@ export async function migrate(databaseUrl, { log = console.log } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
-    console.error('DATABASE_URL não definida');
-    process.exit(1);
+    const err = new Error('Configuração inválida:\n  - DATABASE_URL: não definida');
+    err.isConfigError = true;
+    failStartup(err, 'Migration');
   }
   migrate(databaseUrl)
-    .then(() => console.log('migrations em dia'))
-    .catch((err) => {
-      console.error(err);
-      process.exit(1);
-    });
+    .then(() => console.log('✔ Banco pronto: migrations em dia.'))
+    .catch((err) => failStartup(err, 'Migration'));
 }
