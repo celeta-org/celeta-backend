@@ -29,8 +29,10 @@ const schema = z.object({
 export function loadConfig(env = process.env) {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
-    const fields = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
-    throw new Error(`Configuração inválida: ${fields}`);
+    const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${env[i.path[0]] === undefined ? 'não definida' : i.message}`);
+    const err = new Error(`Configuração inválida:\n${lines.join('\n')}`);
+    err.isConfigError = true;
+    throw err;
   }
   const c = parsed.data;
   return {
