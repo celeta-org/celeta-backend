@@ -23,7 +23,7 @@ Frontend: [celeta-org/celeta-frontend](https://github.com/celeta-org/celeta-fron
 | Extração de PDF | `pdfjs-dist` (texto extraído no backend; texto sanitizado enviado à IA) |
 | IA | Adaptador HTTP para provedor configurável |
 | Busca | `FULLTEXT` do MySQL + filtros + interpretação opcional por IA |
-| Deploy | VPS única com Docker Compose e proxy HTTPS (Caddy ou Nginx) |
+| Deploy | VPS única com Docker Compose e proxy HTTPS (Caddy ou Nginx); no desenvolvimento, Docker só para o MySQL e opcional |
 
 **Fora do MVP:** Supabase, n8n, Redis, filas, banco vetorial, microsserviços, storage externo, ORM.
 
@@ -174,28 +174,72 @@ A triagem é disparada pelo contratante (`POST .../triagem`), não automaticamen
 
 ## Como rodar
 
-Requisitos: Node.js LTS, Docker e Docker Compose.
+Requisitos: **Node.js 22.12+** e **MySQL 8.0.16+**. O MySQL pode vir do Docker (opção A) ou estar instalado na sua máquina (opção B). A API em si roda direto com Node, sem Docker.
+
+### Por que tem Docker no projeto
+
+O Docker serve para **subir o MySQL com um comando**, sem instalar nem configurar o banco à mão, e com a mesma versão para toda a equipe. O `docker-compose.yml` também é o plano de deploy (API + MySQL numa VPS, ADR-18 em [`docs/decisoes-e-historico.md`](docs/decisoes-e-historico.md)). Se você já tem MySQL 8, **não precisa de Docker**.
+
+### 1. Instalar
 
 ```bash
+git clone https://github.com/celeta-org/celeta-backend.git
+cd celeta-backend
 npm install
-cp .env.example .env          # ajuste FILE_URL_SECRET e, se quiser IA, AI_API_KEY
-docker compose up -d mysql
-npm run migrate               # aplica database/migrations/*.sql (controle em schema_migrations)
-npm run dev                   # http://localhost:3333/api/v1
+cp .env.example .env        # no Windows (cmd): copy .env.example .env
 ```
 
-Tudo em contêineres (API + MySQL, volumes persistentes): `docker compose up -d --build`.
+O `.env` é lido automaticamente por `npm run dev`, `npm start` e `npm run migrate`. Confira pelo menos `DATABASE_URL` e `FILE_URL_SECRET` (32+ caracteres).
 
+### 2A. Banco com Docker
+
+Precisa do [Docker Desktop](https://www.docker.com/products/docker-desktop/) aberto.
+
+```bash
+docker compose up -d mysql   # sobe só o MySQL 8 (usuário root, senha root, porta 3306)
+docker compose ps            # espere o STATUS mostrar "healthy" (uns 20 s)
 ```
-src/
-├─ app.js / server.js          # montagem do Express e inicialização
-├─ config/env.js               # variáveis validadas com Zod
-├─ database/                   # pool, transações e runner de migrations
-├─ domain/                     # regras puras: score, classificação, sanitização, transições
-├─ integrations/ai|files/      # provedor de IA (trocável) e armazenamento privado de PDFs
-├─ modules/                    # rotas por área: auth, candidate, discovery, jobs, applications…
-└─ shared/                     # erros, middlewares (sessão, papel, CSRF, validação), utilitários
+
+A `DATABASE_URL` padrão do `.env.example` já aponta para ele: `mysql://root:root@127.0.0.1:3306/celeta_db`.
+
+Para parar: `docker compose stop mysql`. Para apagar o banco e começar do zero: `docker compose down -v`.
+
+### 2B. Banco sem Docker
+
+Instale o MySQL 8 (no Windows, o [MySQL Installer](https://dev.mysql.com/downloads/installer/)), deixe o serviço rodando e ajuste a `DATABASE_URL` no `.env` com o seu usuário e senha:
+
+```env
+DATABASE_URL=mysql://SEU_USUARIO:SUA_SENHA@127.0.0.1:3306/celeta_db
 ```
+
+Não precisa criar o banco: a migration cria.
+
+### 3. Criar as tabelas e subir a API
+
+```bash
+npm run migrate   # cria o banco celeta_db e as 9 tabelas (pode rodar de novo sem problema)
+npm run dev       # API em http://localhost:3333/api/v1
+```
+
+Teste rápido: abra http://localhost:3333/health, que deve responder `{"status":"ok"}`.
+
+### Tudo em contêineres (deploy)
+
+`docker compose up -d --build` sobe API e MySQL juntos, aplica a migration e guarda banco e PDFs em volumes. Para desenvolver no dia a dia, prefira `npm run dev`.
+
+### Erros comuns
+
+Os scripts explicam o problema e o que fazer, em vez de mostrar um stack trace. Para ver o erro técnico completo, rode com `DEBUG=1`.
+
+| Mensagem | Causa | Como resolver |
+| --- | --- | --- |
+| `Configuração inválida: DATABASE_URL: não definida` | Falta o `.env` ou a variável | `cp .env.example .env` na raiz do `celeta-backend` |
+| `Configuração inválida: FILE_URL_SECRET` | Segredo com menos de 32 caracteres | Use um valor longo e aleatório |
+| `Não foi possível conectar ao MySQL` | MySQL parado ou porta errada | Opção A: `docker compose up -d mysql`. Opção B: inicie o serviço do MySQL |
+| `O MySQL recusou o usuário ou a senha` | Credenciais erradas na `DATABASE_URL` | Ajuste usuário e senha no `.env` (Docker: root/root) |
+| `O banco existe, mas as tabelas não` | Migration não rodou | `npm run migrate` |
+| `A porta da API já está em uso` | Outra API ou programa na porta 3333 | Feche o outro processo ou mude `PORT` |
+| `docker: command not found` / Docker não responde | Docker não instalado ou fechado | Abra o Docker Desktop, ou use a opção B |
 
 ### Variáveis de ambiente
 
@@ -261,6 +305,10 @@ Backup periódico do MySQL e dos PDFs em um segundo destino, com teste de restau
 - Branch `main`; trabalho em `feat/*`, `fix/*`, `chore/*`.
 - [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
 - Mudança de esquema só via migration versionada.
+
+## Documentação
+
+A documentação completa está em [`docs/`](docs/README.md): especificação, dicionário do banco, decisões arquiteturais e histórico.
 
 ## Contribuidores
 
