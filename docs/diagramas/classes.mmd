@@ -1,0 +1,154 @@
+classDiagram
+  direction TB
+  class Usuario {
+    +UUID id
+    +String email
+    -String senhaHash
+    +Papel papel
+    +Boolean ativo
+    +cadastrar(email, senha, papel) Usuario
+    +entrar(email, senha) Sessao
+    +sair() void
+  }
+  class Sessao {
+    +UUID id
+    -String tokenHash
+    +DateTime expiraEm
+    +DateTime revogadaEm
+    +estaValida() Boolean
+    +revogar() void
+  }
+  class PerfilCandidato {
+    +UUID id
+    +String nomeCompleto
+    +String telefone
+    +String areaProfissional
+    +String[] competencias
+    +String objetivos
+    +MomentoCarreira momentoCarreira
+    +atualizar(dados) void
+    +mural(cursor) Vaga[]
+  }
+  class PerfilContratante {
+    +UUID id
+    +String nomeContato
+    +String empresa
+    +String cnpj
+    +String descricao
+    +atualizar(dados) void
+    +criarVaga(dados) Vaga
+  }
+  class Vaga {
+    +UUID id
+    +String slug
+    +String titulo
+    +String descricao
+    +String senioridade
+    +String modalidade
+    +String localizacao
+    +StatusVaga status
+    +DateTime criteriosConfirmadosEm
+    +sugerirCriterios() Criterio[]
+    +salvarCriterios(lista) void
+    +confirmarCriterios() void
+    +publicar() void
+    +encerrar() void
+  }
+  class Criterio {
+    +UUID id
+    +String nome
+    +String detalhes
+    +TipoCriterio tipo
+    +Decimal peso
+    +OrigemCriterio origem
+    +Integer ordem
+  }
+  class Curriculo {
+    +UUID id
+    +String titulo
+    -String chaveArmazenamento
+    +Integer tamanhoBytes
+    -String textoExtraido
+    +String extratoSanitizado
+    +arquivar() void
+    +gerarUrlAssinada() String
+  }
+  class Candidatura {
+    +UUID id
+    +StatusCandidatura status
+    +Fase fase
+    +StatusTriagem statusTriagem
+    +Classificacao classificacaoIA
+    +Decimal pontuacao
+    +Classificacao classificacaoContestada
+    +String justificativaContestacao
+    +executarTriagem() void
+    +calcularPontuacao() Decimal
+    +classificacaoFinal() Classificacao
+    +contestar(classificacao, justificativa) void
+    +avancar() void
+    +naoSelecionar() void
+    +transicoesPermitidas() StatusCandidatura[]
+  }
+  class Avaliacao {
+    +UUID id
+    +Resultado resultado
+    +String evidencia
+    +String justificativa
+    +Decimal confianca
+    +String notaIncerteza
+  }
+  class ProvedorIA {
+    <<interface>>
+    +sugerirCriterios(vaga) Criterio[]
+    +avaliarCurriculo(texto, criterios) Avaliacao[]
+    +interpretarBusca(consulta) Filtros
+  }
+
+  class Papel {
+    <<enumeration>>
+    CANDIDATE
+    EMPLOYER
+  }
+  class StatusVaga {
+    <<enumeration>>
+    DRAFT
+    PUBLISHED
+    CLOSED
+  }
+  class Fase {
+    <<enumeration>>
+    BLIND
+    IDENTIFIED
+  }
+  class Classificacao {
+    <<enumeration>>
+    ELIGIBLE
+    NOT_ELIGIBLE
+    REVIEW_REQUIRED
+  }
+  class Resultado {
+    <<enumeration>>
+    MET
+    NOT_MET
+    INSUFFICIENT_EVIDENCE
+  }
+
+  Usuario "1" *-- "0..*" Sessao : abre
+  Usuario "1" -- "0..1" PerfilCandidato : é
+  Usuario "1" -- "0..1" PerfilContratante : é
+  PerfilContratante "1" o-- "0..*" Vaga : publica
+  Vaga "1" *-- "0..*" Criterio : define
+  PerfilCandidato "1" o-- "0..*" Curriculo : envia
+  PerfilCandidato "1" -- "0..*" Candidatura : faz
+  Vaga "1" -- "0..*" Candidatura : recebe
+  Candidatura "0..*" --> "1" Curriculo : usa
+  Candidatura "1" *-- "0..*" Avaliacao : contém
+  Avaliacao "0..*" --> "1" Criterio : avalia
+  Vaga ..> ProvedorIA : usa
+  Candidatura ..> ProvedorIA : usa
+  Usuario --> Papel
+  Vaga --> StatusVaga
+  Candidatura --> Fase
+  Candidatura --> Classificacao
+  Avaliacao --> Resultado

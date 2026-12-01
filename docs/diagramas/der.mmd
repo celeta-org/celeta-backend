@@ -1,0 +1,116 @@
+erDiagram
+  users ||--o| candidate_profiles : "tem perfil"
+  users ||--o| employer_profiles : "tem perfil"
+  users ||--o{ auth_sessions : "abre"
+  employer_profiles ||--o{ jobs : "publica"
+  jobs ||--o{ job_criteria : "define"
+  candidate_profiles ||--o{ resumes : "envia"
+  candidate_profiles ||--o{ applications : "faz"
+  jobs ||--o{ applications : "recebe"
+  resumes ||--o{ applications : "usado em"
+  applications ||--o{ application_criterion_evaluations : "avaliada em"
+  job_criteria ||--o{ application_criterion_evaluations : "avalia"
+  users |o--o{ jobs : "confirma criterios"
+  users |o--o{ applications : "contesta classificacao"
+
+  users {
+    CHAR36 id PK
+    VARCHAR email UK
+    VARCHAR password_hash
+    VARCHAR role "CANDIDATE | EMPLOYER"
+    BOOLEAN is_active
+    DATETIME created_at
+    DATETIME updated_at
+  }
+  auth_sessions {
+    CHAR36 id PK
+    CHAR36 user_id FK
+    CHAR64 token_hash UK
+    DATETIME expires_at
+    DATETIME last_used_at
+    DATETIME revoked_at
+    DATETIME created_at
+  }
+  candidate_profiles {
+    CHAR36 id PK
+    CHAR36 user_id FK,UK
+    VARCHAR full_name
+    VARCHAR phone
+    VARCHAR professional_area
+    JSON skills_json
+    TEXT career_objectives
+    VARCHAR career_stage
+  }
+  employer_profiles {
+    CHAR36 id PK
+    CHAR36 user_id FK,UK
+    VARCHAR contact_name
+    VARCHAR company_name
+    CHAR14 cnpj
+    TEXT description
+  }
+  jobs {
+    CHAR36 id PK
+    CHAR36 employer_profile_id FK
+    VARCHAR slug UK
+    VARCHAR title
+    TEXT description
+    VARCHAR professional_area
+    VARCHAR seniority
+    VARCHAR work_mode
+    VARCHAR location
+    JSON requirements_json
+    VARCHAR status "DRAFT | PUBLISHED | CLOSED"
+    DATETIME criteria_confirmed_at
+    CHAR36 criteria_confirmed_by_user_id FK
+    DATETIME published_at
+    DATETIME closed_at
+  }
+  job_criteria {
+    CHAR36 id PK
+    CHAR36 job_id FK
+    VARCHAR name
+    TEXT details
+    VARCHAR criterion_type "REQUIRED | DESIRABLE"
+    DECIMAL weight "0 a 10"
+    VARCHAR origin "AI_SUGGESTED | AI_EDITED | EMPLOYER"
+    SMALLINT sort_order
+  }
+  resumes {
+    CHAR36 id PK
+    CHAR36 candidate_profile_id FK
+    VARCHAR title
+    VARCHAR storage_key
+    INT file_size_bytes
+    LONGTEXT extracted_text
+    LONGTEXT sanitized_text
+    VARCHAR extraction_status
+    DATETIME archived_at
+  }
+  applications {
+    CHAR36 id PK
+    CHAR36 job_id FK
+    CHAR36 candidate_profile_id FK
+    CHAR36 resume_id FK
+    VARCHAR status "IN_REVIEW | ADVANCED | NOT_SELECTED"
+    VARCHAR selection_phase "BLIND | IDENTIFIED"
+    VARCHAR screening_status
+    VARCHAR ai_classification
+    DECIMAL compatibility_score
+    TEXT ai_summary
+    VARCHAR classification_override
+    TEXT override_reason
+    CHAR36 overridden_by_user_id FK
+    DATETIME applied_at
+  }
+  application_criterion_evaluations {
+    CHAR36 id PK
+    CHAR36 application_id FK
+    CHAR36 job_id FK
+    CHAR36 criterion_id FK
+    VARCHAR result "MET | NOT_MET | INSUFFICIENT_EVIDENCE"
+    TEXT evidence_text
+    TEXT rationale
+    DECIMAL confidence "0 a 1"
+    TEXT uncertainty_note
+  }
